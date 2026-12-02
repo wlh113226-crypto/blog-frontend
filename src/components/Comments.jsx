@@ -32,6 +32,7 @@ export default function Comments({ postId, allowed }) {
   const { user } = useAuth()
   const [comments, setComments] = useState([])
   const [replyTo, setReplyTo] = useState(null)
+  const [mine, setMine] = useState([]) // comments this visitor just sent; others can't see them until approved
   const [form, setForm] = useState({ authorName: '', authorEmail: '', body: '' })
   const [status, setStatus] = useState({ state: 'idle' }) // idle | sending | sent | error
 
@@ -57,7 +58,8 @@ export default function Comments({ postId, allowed }) {
     try {
       // Signed-in users comment under their account; the server fills in their name and email
       const who = user ? { authorName: user.name, authorEmail: user.email } : form
-      await post('comments', { ...who, body: form.body, post: postId, parent: replyTo?.id })
+      const res = await post('comments', { ...who, body: form.body, post: postId, parent: replyTo?.id })
+      setMine((m) => [...m, { ...res.doc, postId, parent: replyTo?.id ?? null, authorName: who.authorName, approved: false }])
       setForm({ ...form, body: '' })
       setReplyTo(null)
       setStatus({ state: 'sent' })
@@ -67,13 +69,14 @@ export default function Comments({ postId, allowed }) {
     }
   }
 
-  const top = comments.filter((c) => !c.parent)
-  const repliesOf = (id) => comments.filter((c) => c.parent === id)
+  const all = [...comments, ...mine.filter((m) => m.postId === postId && !comments.some((c) => c.id === m.id))]
+  const top = all.filter((c) => !c.parent)
+  const repliesOf = (id) => all.filter((c) => c.parent === id)
 
   return (
     <section className="comments" aria-labelledby="comments-title">
-      <h2 id="comments-title">Comments{comments.length > 0 ? ` (${comments.length})` : ''}</h2>
-
+      <h2 id="comments-title">Comments{all.length > 0 ? ` (${all.length})` : ''}</h2>
+      
       {top.length === 0 && <p className="muted">No comments yet. Be the first to write one.</p>}
       <ul className="comment-list">
         {top.map((c) => (
