@@ -56,10 +56,14 @@ export default function Comments({ postId, allowed }) {
     e.preventDefault()
     setStatus({ state: 'sending' })
     try {
-      // Signed-in users comment under their account; the server fills in their name and email
-      const who = user ? { authorName: user.name, authorEmail: user.email } : form
+      // Signed-in users comment under their account; guests may leave name and email blank
+      // (the server then files the comment under "Guest")
+      const who = user
+        ? { authorName: user.name, authorEmail: user.email }
+        : { authorName: form.authorName.trim() || undefined, authorEmail: form.authorEmail.trim() || undefined }
       const res = await post('comments', { ...who, body: form.body, post: postId, parent: replyTo?.id })
-      setMine((m) => [...m, { ...res.doc, postId, parent: replyTo?.id ?? null, authorName: who.authorName, approved: false }])
+      // Show the sender their own comment straight away, marked as waiting for approval
+      setMine((m) => [...m, { ...res.doc, postId, parent: replyTo?.id ?? null, authorName: who.authorName || 'Guest', approved: false }])
       setForm({ ...form, body: '' })
       setReplyTo(null)
       setStatus({ state: 'sent' })
@@ -106,14 +110,16 @@ export default function Comments({ postId, allowed }) {
               </p>
               <div className="row">
                 <label>
-                  Name
-                  <input required maxLength={80} value={form.authorName} onChange={set('authorName')} />
+                  <span>
+                    Name <span className="hint">(optional)</span>
+                  </span>
+                  <input maxLength={80} value={form.authorName} onChange={set('authorName')} />
                 </label>
                 <label>
                   <span>
-                    Email <span className="hint">(not shown)</span>
+                    Email <span className="hint">(optional, not shown)</span>
                   </span>
-                  <input required type="email" value={form.authorEmail} onChange={set('authorEmail')} />
+                  <input type="email" value={form.authorEmail} onChange={set('authorEmail')} />
                 </label>
               </div>
             </>
