@@ -1,97 +1,116 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { get } from './api'
 import { useAuth } from './auth.jsx'
 import Account from './pages/Account.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
-import Register from './pages/Register.jsx'
-import MyPosts from './pages/MyPosts.jsx'
-import Write from './pages/Write.jsx'
 import Post from './pages/Post.jsx'
+import Register from './pages/Register.jsx'
+// The editor is large, so it is only downloaded when someone opens the write page
+const Write = lazy(() => import('./pages/Write.jsx'))
 
-function AccountMenu() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-
-  if (user === undefined) return <div className="account-menu" aria-hidden="true" />
-
-  if (!user)
-    return (
-      <div className="account-menu">
-        <Link to="/login">Sign in</Link>
-        <Link to="/register">Create account</Link>
-      </div>
-    )
-
+function SearchIcon() {
   return (
-    <div className="account-menu">
-      <p className="signed-in">
-        Signed in as <strong>{user.name}</strong>
-      </p>
-      {user.role !== 'reader' && (
-        <>
-          <Link to="/write">Write a post</Link>
-          <Link to="/my-posts">Your posts</Link>
-        </>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  )
+}
+
+/** Write and account links in the top bar. Only shown on desktop, where there is no bottom bar. */
+function Actions() {
+  const { user } = useAuth()
+  const canWrite = user && user.role !== 'reader'
+  return (
+    <div className="topbar-actions">
+      {canWrite && (
+        <Link to="/write" className="write-link">
+          Write
+        </Link>
       )}
-      <Link to="/account">Your account</Link>
-      <button
-        className="link-button"
-        onClick={async () => {
-          await logout()
-          navigate('/')
-        }}
-      >
-        Sign out
-      </button>
+      <NavLink to={user ? '/account' : '/login'}>{user ? user.name || 'Me' : 'Sign in'}</NavLink>
     </div>
   )
 }
 
-function Sidebar({ categories }) {
+function TopBar({ categories }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const location = useLocation()
+  const { pathname } = useLocation()
+  const onHome = pathname === '/'
+  const active = onHome ? params.get('category') : null
   const [q, setQ] = useState(params.get('q') || '')
-  const active = location.pathname === '/' ? params.get('category') : null
+  const [searching, setSearching] = useState(Boolean(params.get('q')))
 
-  useEffect(() => {
-    if (location.pathname === '/') setQ(params.get('q') || '')
-  }, [location.pathname, params])
-
-  const search = (e) => {
+  const submit = (e) => {
     e.preventDefault()
     navigate(q.trim() ? `/?q=${encodeURIComponent(q.trim())}` : '/')
+    if (!q.trim()) setSearching(false)
   }
 
   return (
-    <aside className="sidebar">
-      <Link to="/" className="brand">
-        Small Hours
-      </Link>
-      <p className="tagline">Notes on building things, slowly.</p>
+    <header className="topbar">
+      <div className="topbar-row">
+        <Link to="/" className="brand">
+          Small Hours
+        </Link>
+        {/* Phone: an icon that opens the field. Desktop: the field is always visible (see feed.css) */}
+        <form onSubmit={submit} role="search" className={`topbar-search${searching ? ' open' : ''}`}>
+          <label htmlFor="q" className="visually-hidden">
+            Search posts
+          </label>
+          <input id="q" type="search" placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+        {!searching && (
+          <button
+            className="icon-btn"
+            aria-label="Search posts"
+            onClick={() => {
+              setSearching(true)
+              setTimeout(() => document.getElementById('q')?.focus(), 0)
+            }}
+          >
+            <SearchIcon />
+          </button>
+        )}
+        <Actions />
+      </div>
 
-      <form onSubmit={search} role="search" className="search">
-        <label htmlFor="q" className="visually-hidden">
-          Search posts
-        </label>
-        <input id="q" type="search" placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} />
-      </form>
-
-      <nav aria-label="Categories" className="categories">
-        <NavLink to="/" end className={!active && location.pathname === '/' && !params.get('q') ? 'on' : ''}>
-          All posts
-        </NavLink>
-        {categories.map((c) => (
-          <Link key={c.id} to={`/?category=${c.slug}`} className={active === c.slug ? 'on' : ''}>
-            {c.name}
+      {onHome && (
+        <nav className="tabs" aria-label="Categories">
+          <Link to="/" className={!active ? 'on' : ''}>
+            Recommended
           </Link>
-        ))}
-      </nav>
+          {categories.map((c) => (
+            <Link key={c.id} to={`/?category=${c.slug}`} className={active === c.slug ? 'on' : ''}>
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </header>
+  )
+}
 
-      <AccountMenu />
-    </aside>
+function BottomNav() {
+  const { user } = useAuth()
+  const canWrite = user && user.role !== 'reader'
+  return (
+    <nav className="bottom-nav" aria-label="Main">
+      <NavLink to="/" end>
+        Home
+      </NavLink>
+      {canWrite && (
+        <Link to="/write" className="plus" aria-label="Write a post">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </Link>
+      )}
+      <NavLink to={user ? '/account' : '/login'}>{user ? 'Me' : 'Sign in'}</NavLink>
+    </nav>
   )
 }
 
@@ -105,31 +124,33 @@ export default function App() {
   }, [])
 
   return (
-    <div className="shell">
-      <Sidebar categories={categories} />
-      <main className="main">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/post/:slug" element={<Post />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/account" element={<Account />} />
-          <Route path="/write" element={<Write />} />
-          <Route path="/write/:id" element={<Write />} />
-          <Route path="/my-posts" element={<MyPosts />} />
-          <Route
-            path="*"
-            element={
-              <div className="notice">
-                <h1>Page not found</h1>
-                <p>
-                  <Link to="/">Go back to all posts</Link>
-                </p>
-              </div>
-            }
-          />
-        </Routes>
+    <div className="app">
+      <TopBar categories={categories} />
+      <main className="page">
+        <Suspense fallback={<p className="muted">Loading…</p>}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/post/:slug" element={<Post />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/write" element={<Write />} />
+            <Route path="/write/:id" element={<Write />} />
+            <Route
+              path="*"
+              element={
+                <div className="notice">
+                  <h1>Page not found</h1>
+                  <p>
+                    <Link to="/">Go back to all posts</Link>
+                  </p>
+                </div>
+              }
+            />
+          </Routes>
+        </Suspense>
       </main>
+      <BottomNav />
     </div>
   )
 }

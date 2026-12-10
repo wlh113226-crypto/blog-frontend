@@ -1,214 +1,188 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { del, get, mediaUrl, patch, post, uploadImage } from '../api'
+import { formatDate, get, mediaUrl, patch, post, uploadMedia } from '../api'
 import { useAuth } from '../auth.jsx'
-import RichEditor from '../components/RichEditor.jsx'
-import RichText from '../components/RichText.jsx'
-import { depopulate, emptyDocument, hasContent } from '../lib/lexical.js'
+import { isEmpty } from '../editor/convert.js'
+import PostEditor from '../editor/PostEditor.jsx'
 
-const EMPTY = { title: '', excerpt: '', categories: [], tags: '', allowComments: true }
+const EMPTY = { title: '', excerpt: '', hero: null, categories: [], tags: '', allowComments: true, content: null }
 
-/** Find each tag by name, creating the ones that don't exist yet. Returns tag ids. */
-async function resolveTags(names) {
+/** Turn "news, tools" into tag ids, creating any tags that don't exist yet. */
+async function resolveTags(text) {
+  const names = [...new Set(text.split(',').map((t) => t.trim()).filter(Boolean))]
   const ids = []
   for (const name of names) {
     const found = await get('tags', { 'where[name][equals]': name, limit: 1, depth: 0 })
-    if (found.docs[0]) ids.push(found.docs[0].id)
-    else ids.push((await post('tags', { name })).doc.id)
+    ids.push(found.docs[0] ? found.docs[0].id : (await post('tags', { name })).doc.id)
   }
   return ids
 }
 
-export default function Write() {
-  const { id } = useParams() // present when editing
-  const { user } = useAuth()
+function Editor({ id: initialId }) {
   const navigate = useNavigate()
-
-  const [form, setForm] = useState(EMPTY)
-  const [content, setContent] = useState(null) // Lexical JSON, kept up to date by the editor
-  const [initialContent, setInitialContent] = useState(null) // what the editor starts with
+  const [postId, setPostId] = useState(initialId || null)
+  const [form, setForm] = useState(initialId ? null : EMPTY)
+  const [meta, setMeta] = useState({ slug: null, status: 'draft', updatedAt: null })
   const [categories, setCategories] = useState([])
-  const [hero, setHero] = useState(null) // existing media doc
-  const [file, setFile] = useState(null) // newly chosen image
-  const [heroAlt, setHeroAlt] = useState('')
-  const [preview, setPreview] = useState(false)
-  const [loading, setLoading] = useState(Boolean(id))
-  const [status, setStatus] = useState(null)
-  const [saved, setSaved] = useState(null) // { slug, published }
+  const [allTags, setAllTags] = useState([])
+  const [loadError, setLoadError] = useState(null)
+  const [busy, setBusy] = useState(null) // 'draft' | 'publish' | 'image' | null
+  const [message, setMessage] = useState(null) // { kind: 'ok' | 'err', text }
+  // The editor reports its content on every change; keep the latest copy in a ref
+  // so typing doesn't re-render the whole page
+  const contentRef = useRef(null)
 
   useEffect(() => {
-    get('categories', { limit: 100, sort: 'name', depth: 0 })
-      .then((d) => setCategories(d.docs))
-      .catch(() => {})
+    get('categories', { limit: 100, sort: 'name', depth: 0 }).then((d) => setCategories(d.docs)).catch(() => {})
+    get('tags', { limit: 200, sort: 'name', depth: 0 }).then((d) => setAllTags(d.docs)).catch(() => {})
   }, [])
 
-  // Editing: load the newest version, including drafts
   useEffect(() => {
-    if (!id) return
-    get(`posts/${id}`, { draft: true, depth: 1 })
+    if (!initialId) return
+    get(`posts/${initialId}`, { draft: true, depth: 1 })
       .then((p) => {
         setForm({
           title: p.title || '',
           excerpt: p.excerpt || '',
-          categories: (p.categories || []).map((c) => c.id),
-          tags: (p.tags || []).map((t) => t.name).join(', '),
+          hero: p.heroImage && typeof p.heroImage === 'object' ? p.heroImage : null,
+          categories: (p.categories || []).map((c) => (typeof c === 'object' ? c.id : c)),
+          tags: (p.tags || []).map((t) => (typeof t === 'object' ? t.name : t)).join(', '),
           allowComments: p.allowComments !== false,
+          content: p.content || null,
         })
-        // Saved images arrive as full media objects; keep the post's content in the shape we send back
-        const saved = depopulate(p.content) || null
-        setInitialContent(p.content || null)
-        setContent(saved)
-        setHero(p.heroImage || null)
-        setHeroAlt(p.heroImage?.alt || '')
-        setSaved({ slug: p.slug, published: p._status === 'published' })
+        setMeta({ slug: p.slug, status: p._status || 'draft', updatedAt: p.updatedAt })
       })
-      .catch((e) => setStatus({ state: 'error', message: e.message }))
-      .finally(() => setLoading(false))
-  }, [id])
+      .catch((e) => setLoadError(e))
+  }, [initialId])
 
-  const filePreview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
-  useEffect(() => () => filePreview && URL.revokeObjectURL(filePreview), [filePreview])
-
-  if (user === undefined || loading) return <p className="muted">Loading…</p>
-  if (!user) return <Navigate to="/login" state={{ from: id ? `/write/${id}` : '/write' }} replace />
-  if (user.role === 'reader')
+  if (loadError)
     return (
-      <div className="notice">
-        <h1>Writing is for authors</h1>
-        <p>Your account is a reader account. Ask an admin to change your role to author if you'd like to publish posts.</p>
+      <div className="notice" role="alert">
+        <h1>Can't open this post</h1>
+        <p>{loadError.message}. You can only edit your own posts unless you are an editor or admin.</p>
+        <p>
+          <Link to="/account">Back to your account</Link>
+        </p>
       </div>
     )
+  if (!form) return <p className="muted">Loading post…</p>
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const onContent = (json) => {
+    contentRef.current = json
+  }
+
   const toggleCategory = (cid) =>
     setForm({
       ...form,
       categories: form.categories.includes(cid) ? form.categories.filter((c) => c !== cid) : [...form.categories, cid],
     })
 
-  const save = async (publish) => {
-    if (!form.title.trim()) return setStatus({ state: 'error', message: 'Add a title first.' })
-    if (publish && !hasContent(content)) return setStatus({ state: 'error', message: 'Write something before publishing.' })
-    if (file && !heroAlt.trim()) return setStatus({ state: 'error', message: 'Describe the cover image (alt text) so everyone can read your post.' })
-
-    setStatus({ state: 'saving', publish })
+  const addImage = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy('image')
+    setMessage(null)
     try {
-      let heroId = hero?.id ?? null
-      if (file) {
-        const media = await uploadImage(file, heroAlt.trim())
-        heroId = media.id
-      }
-      const tagNames = form.tags.split(',').map((t) => t.trim()).filter(Boolean)
-      const tagIds = await resolveTags([...new Set(tagNames)])
+      setForm({ ...form, hero: await uploadMedia(file, form.title || file.name) })
+    } catch (err) {
+      setMessage({ kind: 'err', text: err.message })
+    }
+    setBusy(null)
+  }
 
+  const save = async (publish) => {
+    const doc = contentRef.current ?? form.content
+    if (!form.title.trim()) return setMessage({ kind: 'err', text: 'Add a title before saving.' })
+    if (publish && isEmpty(doc)) return setMessage({ kind: 'err', text: 'Write something in the post before publishing.' })
+
+    setBusy(publish ? 'publish' : 'draft')
+    setMessage(null)
+    try {
       const body = {
         title: form.title.trim(),
-        excerpt: form.excerpt.trim(),
-        content: content || emptyDocument(),
-        heroImage: heroId,
+        excerpt: form.excerpt,
+        heroImage: form.hero ? form.hero.id : null,
         categories: form.categories,
-        tags: tagIds,
+        tags: await resolveTags(form.tags),
         allowComments: form.allowComments,
+        content: doc ?? undefined,
         _status: publish ? 'published' : 'draft',
+        ...(meta.slug ? { slug: meta.slug } : {}),
       }
-
-      // draft=true skips required-field checks so half-finished posts can be saved
-      const res = id
-        ? await patch(`posts/${id}`, body, { draft: publish ? undefined : true })
-        : await post('posts', body, { draft: publish ? undefined : true })
-
-      const doc = res.doc
-      setFile(null)
-      setHero(typeof doc.heroImage === 'object' ? doc.heroImage : hero)
-      setSaved({ slug: doc.slug, published: doc._status === 'published' })
-      setStatus({ state: 'saved', publish })
-      if (!id) navigate(`/write/${doc.id}`, { replace: true })
+      const params = publish ? undefined : { draft: true }
+      const res = postId ? await patch(`posts/${postId}`, body, params) : await post('posts', body, params)
+      const saved = res.doc
+      setPostId(saved.id)
+      setMeta({ slug: saved.slug, status: saved._status, updatedAt: saved.updatedAt })
+      if (publish) return navigate(`/post/${saved.slug}`)
+      if (!postId) navigate(`/write/${saved.id}`, { replace: true })
+      setMessage({ kind: 'ok', text: 'Draft saved.' })
     } catch (err) {
-      setStatus({ state: 'error', message: err.message })
+      setMessage({ kind: 'err', text: `The post wasn't saved: ${err.message}` })
     }
+    setBusy(null)
   }
 
-  const remove = async () => {
-    if (!window.confirm('Delete this post for good?')) return
-    try {
-      await del(`posts/${id}`)
-      navigate('/my-posts')
-    } catch (err) {
-      setStatus({ state: 'error', message: err.message })
-    }
-  }
-
-  const busy = status?.state === 'saving'
-  const heroSrc = filePreview || mediaUrl(hero, 'card')
+  const published = meta.status === 'published'
 
   return (
     <div className="write">
       <p className="back">
-        <Link to="/my-posts">Your posts</Link>
+        <Link to="/account">Your account</Link>
       </p>
-      <h1 className="form-title">{id ? 'Edit post' : 'Write a post'}</h1>
+      <h1 className="write-heading">{postId ? 'Edit post' : 'Write a post'}</h1>
+      {postId && (
+        <p className="muted write-status">
+          <span className={`pending ${published ? 'live' : ''}`}>{published ? 'Published' : 'Draft'}</span>
+          {meta.updatedAt && <> Last saved {formatDate(meta.updatedAt)}.</>}
+          {published && meta.slug && (
+            <>
+              {' '}
+              <Link to={`/post/${meta.slug}`}>View post</Link>
+            </>
+          )}
+        </p>
+      )}
 
-      <div className="form write-form">
-        <label>
-          Title
-          <input value={form.title} maxLength={200} onChange={set('title')} placeholder="A clear, specific headline" />
-        </label>
+      <label className="visually-hidden" htmlFor="post-title">
+        Title
+      </label>
+      <input id="post-title" className="write-title" placeholder="Enter title here" value={form.title} onChange={set('title')} maxLength={200} />
 
+      <PostEditor initialValue={form.content} onChange={onContent} />
+
+      <div className="form write-fields">
         <label>
           <span>
-            Summary <span className="hint">(shown on the post list, max 300 characters)</span>
+            Excerpt <span className="hint">(short summary shown on the home page, up to 300 characters)</span>
           </span>
-          <textarea rows={2} maxLength={300} value={form.excerpt} onChange={set('excerpt')} />
+          <textarea rows={3} maxLength={300} value={form.excerpt} onChange={set('excerpt')} />
         </label>
 
-        <div className="field">
-          <div className="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={!preview} className={!preview ? 'on' : ''} onClick={() => setPreview(false)}>
-              Write
-            </button>
-            <button type="button" role="tab" aria-selected={preview} className={preview ? 'on' : ''} onClick={() => setPreview(true)}>
-              Preview
-            </button>
-          </div>
-          {/* The editor stays mounted while previewing so nothing is lost */}
-          <div hidden={preview}>
-            <RichEditor initial={initialContent} onChange={setContent} />
-          </div>
-          {preview && (
-            <div className="preview">
-              {hasContent(content) ? <RichText data={content} /> : <p className="muted">Nothing to preview yet.</p>}
-            </div>
+        <div className="field-block">
+          <span className="field-label">Cover image</span>
+          {form.hero && (
+            <figure className="cover-preview">
+              <img src={mediaUrl(form.hero, 'card')} alt={form.hero.alt || ''} />
+              <button type="button" className="link-button" onClick={() => setForm({ ...form, hero: null })}>
+                Remove image
+              </button>
+            </figure>
           )}
+          <label className="file-pick secondary">
+            {busy === 'image' ? 'Uploading…' : form.hero ? 'Replace image' : 'Choose image'}
+            <input type="file" accept="image/*" onChange={addImage} disabled={busy === 'image'} className="visually-hidden" />
+          </label>
         </div>
 
-        <fieldset>
-          <legend>Cover image</legend>
-          {heroSrc && <img className="cover-preview" src={heroSrc} alt="" />}
-          <input
-            type="file"
-            accept="image/*"
-            aria-label="Choose a cover image"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-          {(file || hero) && (
-            <label>
-              Image description <span className="hint">(alt text, required for new images)</span>
-              <input value={heroAlt} onChange={(e) => setHeroAlt(e.target.value)} />
-            </label>
-          )}
-          {hero && !file && (
-            <button type="button" className="link-button" onClick={() => { setHero(null); setHeroAlt('') }}>
-              Remove cover image
-            </button>
-          )}
-        </fieldset>
-
         {categories.length > 0 && (
-          <fieldset>
-            <legend>Categories</legend>
-            <div className="checks">
+          <fieldset className="field-block">
+            <legend className="field-label">Categories</legend>
+            <div className="chips">
               {categories.map((c) => (
-                <label key={c.id} className="check">
+                <label key={c.id} className="chip">
                   <input type="checkbox" checked={form.categories.includes(c.id)} onChange={() => toggleCategory(c.id)} />
                   {c.name}
                 </label>
@@ -221,47 +195,54 @@ export default function Write() {
           <span>
             Tags <span className="hint">(separate with commas; new tags are created for you)</span>
           </span>
-          <input value={form.tags} onChange={set('tags')} placeholder="react, notes, travel" />
+          <input value={form.tags} onChange={set('tags')} list="tag-options" placeholder="writing, process" />
+          <datalist id="tag-options">
+            {allTags.map((t) => (
+              <option key={t.id} value={t.name} />
+            ))}
+          </datalist>
         </label>
 
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={form.allowComments}
-            onChange={(e) => setForm({ ...form, allowComments: e.target.checked })}
-          />
+        <label className="inline-check">
+          <input type="checkbox" checked={form.allowComments} onChange={(e) => setForm({ ...form, allowComments: e.target.checked })} />
           Allow comments
         </label>
-
-        <div className="actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => save(true)}>
-            {busy && status.publish ? 'Publishing…' : saved?.published ? 'Update post' : 'Publish'}
-          </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => save(false)}>
-            {busy && !status.publish ? 'Saving…' : 'Save draft'}
-          </button>
-          {id && (
-            <button type="button" className="link-button danger" onClick={remove}>
-              Delete
-            </button>
-          )}
-        </div>
-
-        {status?.state === 'saved' && (
-          <p className="ok" role="status">
-            {status.publish ? 'Published. ' : 'Draft saved. '}
-            {saved?.published && saved.slug && <Link to={`/post/${saved.slug}`}>View the post</Link>}
-          </p>
-        )}
-        {status?.state === 'error' && (
-          <p className="err" role="alert">
-            Not saved: {status.message}
-          </p>
-        )}
-        {saved && !saved.published && id && (
-          <p className="hint">Saving a draft doesn't change what the public sees. Press Publish when you're ready.</p>
-        )}
       </div>
+
+      <div className="write-actions">
+        <button type="button" className="secondary" onClick={() => save(false)} disabled={busy !== null}>
+          {busy === 'draft' ? 'Saving…' : 'Save draft'}
+        </button>
+        <button type="button" className="primary" onClick={() => save(true)} disabled={busy !== null}>
+          {busy === 'publish' ? 'Publishing…' : published ? 'Update post' : 'Publish'}
+        </button>
+      </div>
+      {message && (
+        <p className={message.kind === 'ok' ? 'ok' : 'err'} role={message.kind === 'ok' ? 'status' : 'alert'}>
+          {message.text}
+        </p>
+      )}
     </div>
   )
+}
+
+export default function Write() {
+  const { id } = useParams()
+  const { user } = useAuth()
+
+  if (user === undefined) return <p className="muted">Loading…</p>
+  if (!user) return <Navigate to="/login" state={{ from: id ? `/write/${id}` : '/write' }} replace />
+  if (user.role === 'reader')
+    return (
+      <div className="notice">
+        <h1>Writing is for authors</h1>
+        <p>Your account can read and comment. Ask the site admin to give you the author role if you want to write posts.</p>
+        <p>
+          <Link to="/account">Back to your account</Link>
+        </p>
+      </div>
+    )
+
+  // key: opening a different post starts a fresh editor
+  return <Editor key={id || 'new'} id={id} />
 }

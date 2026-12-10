@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { mediaUrl } from '../api'
+import { COLOURS } from '../colours.js'
 
 // Lexical text format bit flags
 const BOLD = 1
@@ -9,20 +10,6 @@ const UNDERLINE = 8
 const CODE = 16
 const SUBSCRIPT = 32
 const SUPERSCRIPT = 64
-
-// Colours and highlights from the editor toolbar. The keys must match blog-backend/src/editor.ts.
-const COLOURS = {
-  red: { color: '#c62828' },
-  orange: { color: '#d84315' },
-  green: { color: '#2e7d32' },
-  blue: { color: '#1565c0' },
-  purple: { color: '#6a1b9a' },
-  gray: { color: '#616161' },
-  'bg-yellow': { backgroundColor: '#fff59d' },
-  'bg-green': { backgroundColor: '#c8e6c9' },
-  'bg-blue': { backgroundColor: '#bbdefb' },
-  'bg-pink': { backgroundColor: '#f8bbd0' },
-}
 
 // Alignment and indent are stored on the block (paragraph, heading, quote)
 function blockStyle(node) {
@@ -42,7 +29,7 @@ function Text({ node }) {
   if (f & ITALIC) el = <em>{el}</em>
   if (f & STRIKE) el = <s>{el}</s>
   if (f & UNDERLINE) el = <u>{el}</u>
-  const style = COLOURS[node.$?.color]
+  const style = COLOURS[node.$?.color]?.css
   if (style) el = <span style={style}>{el}</span>
   return el
 }

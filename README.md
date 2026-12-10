@@ -7,7 +7,6 @@ An example public site for the Payload blog backend. It shows:
 - Threaded comments and a comment form (new comments wait for approval in the admin)
 - Reader accounts: create an account, sign in and out, edit your profile, change your password, and see your own comments and their approval status
 - Signed-in readers comment under their account name without retyping name and email
-- Writing: authors, editors and admins can write, edit, save drafts, publish and delete posts from the site, using a rich text editor with the same features as the backend editor (see below)
 - Responsive layout (sidebar on desktop, top bar on phones)
 
 ## Run it
@@ -51,29 +50,3 @@ The backend must list this site's address in `FRONTEND_URLS` (its `.env` already
 | `src/styles.css` | All styling; colours and fonts are variables at the top |
 
 Build for production with `npm run build` (output in `dist/`).
-
-## Writing posts
-
-Sign in with an admin, editor or author account. The sidebar then shows **Write a post** and **Your posts**.
-
-The editor toolbar matches the backend editor:
-
-- Text: bold, italic, underline, strikethrough, inline code, subscript, superscript, links, six text colours, four highlights, clear formatting
-- Blocks: paragraph, headings 2 to 4, quote, bullet / numbered / check lists (click the box to tick it), left / centre / right / justify alignment, indent
-- Insert: tables (with add / delete row and column buttons that appear when the cursor is in a table), images (uploaded to the backend media library; you are asked for a description), horizontal rule
-- Save draft keeps the post private; Publish (or Update post) makes it public. A Preview tab shows exactly how it will look on the site.
-
-Notes:
-
-- A piece of text can have a colour or a highlight, not both. This matches the backend editor.
-- Pasting always pastes plain text, so styles from other sites don't come along.
-- The editor needs no extra packages. It is built on the browser's own editing features, so Undo / Redo covers typing and text formatting but not table or check-box changes.
-- Colour keys in `src/lib/lexical.js` must match `blog-backend/src/editor.ts` and `RichText.jsx`.
-
-| File | What it does |
-|---|---|
-| `src/pages/Write.jsx` | Create and edit a post (draft or publish) |
-| `src/pages/MyPosts.jsx` | The signed-in author's posts, drafts included |
-| `src/components/RichEditor.jsx` | The toolbar and editing area |
-| `src/lib/editorCommands.js` | What each toolbar button does |
-| `src/lib/lexical.js` | Converts between the editor and Payload's rich text JSON |

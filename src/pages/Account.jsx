@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { API, formatDate, get, post } from '../api'
+import { API, formatDate, get } from '../api'
 import { useAuth } from '../auth.jsx'
 
 function Profile() {
@@ -99,73 +99,38 @@ function Password() {
   )
 }
 
-function BecomeAuthor({ userId }) {
-  const [app, setApp] = useState(undefined) // undefined = loading, null = never applied
-  const [reason, setReason] = useState('')
-  const [status, setStatus] = useState(null)
+function MyPosts({ userId }) {
+  const [posts, setPosts] = useState(null)
 
   useEffect(() => {
-    get('author-applications', { 'where[applicant][equals]': userId, sort: '-createdAt', limit: 1, depth: 0 })
-      .then((d) => setApp(d.docs[0] ?? null))
-      .catch(() => setApp(null))
+    get('posts', { draft: true, 'where[author][equals]': userId, sort: '-updatedAt', limit: 50, depth: 0 })
+      .then((d) => setPosts(d.docs))
+      .catch(() => setPosts([]))
   }, [userId])
 
-  const submit = async (e) => {
-    e.preventDefault()
-    setStatus({ state: 'saving' })
-    try {
-      const res = await post('author-applications', { reason: reason.trim() })
-      setApp(res.doc)
-      setStatus(null)
-    } catch (err) {
-      setStatus({ state: 'error', message: err.message })
-    }
-  }
-
-  if (app === undefined) return null
-
-  if (app?.status === 'pending')
-    return (
-      <section>
-        <h2>Become an author</h2>
-        <p>Your application was sent on {formatDate(app.createdAt)} and is waiting for review.</p>
-      </section>
-    )
-
-  if (app?.status === 'approved')
-    return (
-      <section>
-        <h2>Become an author</h2>
-        <p className="ok">You've been approved as an author!</p>
-        {app.reviewNote && <p>{app.reviewNote}</p>}
-        <button type="button" className="primary" onClick={() => window.location.reload()}>
-          Start writing
-        </button>
-      </section>
-    )
-
   return (
-    <form onSubmit={submit} className="form">
-      <h2>Become an author</h2>
-      {app?.status === 'rejected' && (
-        <p className="muted">
-          Your last application wasn't approved.
-          {app.reviewNote && <> {app.reviewNote}</>} You're welcome to apply again.
-        </p>
-      )}
-      <label>
-        <span>Why would you like to write here? <span className="hint">(at least 20 characters)</span></span>
-        <textarea required minLength={20} maxLength={1000} rows={4} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      <button type="submit" className="primary" disabled={status?.state === 'saving'}>
-        {status?.state === 'saving' ? 'Sending…' : 'Apply to become an author'}
-      </button>
-      {status?.state === 'error' && (
-        <p className="err" role="alert">
-          Your application wasn't sent: {status.message}
-        </p>
-      )}
-    </form>
+    <section>
+      <h2>Your posts</h2>
+      <p>
+        <Link to="/write">Write a new post</Link>
+      </p>
+      {posts === null && <p className="muted">Loading…</p>}
+      {posts?.length === 0 && <p className="muted">You haven't written any posts yet.</p>}
+      <ul className="my-comments">
+        {posts?.map((p) => (
+          <li key={p.id}>
+            <p className="comment-head">
+              <Link to={`/write/${p.id}`}>{p.title || 'Untitled'}</Link>
+              <time dateTime={p.updatedAt}>{formatDate(p.updatedAt)}</time>
+              <span className={`pending ${p._status === 'published' ? 'live' : ''}`}>
+                {p._status === 'published' ? 'Published' : 'Draft'}
+              </span>
+              {p._status === 'published' && p.slug && <Link to={`/post/${p.slug}`}>View</Link>}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -227,7 +192,7 @@ export default function Account() {
       </p>
       <Profile />
       <Password />
-      {!isStaff && <BecomeAuthor userId={user.id} />}
+      {isStaff && <MyPosts userId={user.id} />}
       <MyComments userId={user.id} />
       <p>
         <button

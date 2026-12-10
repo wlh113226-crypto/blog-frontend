@@ -24,7 +24,7 @@ function headers(extra = {}) {
   return { ...(token ? { Authorization: `JWT ${token}` } : {}), ...extra }
 }
 
-async function request(method, path, { params, body, form } = {}) {
+async function request(method, path, { params, body } = {}) {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params || {})) {
     if (value !== undefined && value !== null && value !== '') query.set(key, String(value))
@@ -32,9 +32,8 @@ async function request(method, path, { params, body, form } = {}) {
   const qs = query.toString()
   const res = await fetch(`${API}/api/${path}${qs ? `?${qs}` : ''}`, {
     method,
-    // For FormData the browser sets the multipart Content-Type (with its boundary) itself
     headers: headers(body ? { 'Content-Type': 'application/json' } : {}),
-    body: form ?? (body ? JSON.stringify(body) : undefined),
+    body: body ? JSON.stringify(body) : undefined,
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
@@ -50,15 +49,16 @@ async function request(method, path, { params, body, form } = {}) {
 export const get = (path, params) => request('GET', path, { params })
 export const post = (path, body, params) => request('POST', path, { body, params })
 export const patch = (path, body, params) => request('PATCH', path, { body, params })
-export const del = (path) => request('DELETE', path)
 
-/** Upload an image to the media collection. Returns the created media document. */
-export async function uploadImage(file, alt) {
+/** Upload an image to the media library. Returns the new media document. */
+export async function uploadMedia(file, alt) {
   const form = new FormData()
-  form.append('_payload', JSON.stringify({ alt }))
+  form.append('_payload', JSON.stringify({ alt: alt || file.name }))
   form.append('file', file)
-  const res = await request('POST', 'media', { form })
-  return res.doc
+  const res = await fetch(`${API}/api/media`, { method: 'POST', headers: headers(), body: form })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data?.errors?.[0]?.message || `The image upload failed (${res.status})`)
+  return data.doc
 }
 
 /** Media URLs come back relative; make them absolute and prefer a resized version. */

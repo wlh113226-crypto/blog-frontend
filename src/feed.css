@@ -1,0 +1,427 @@
+/* Phone-style layout: top bar, category tabs, two-column staggered feed, bottom navigation.
+   Loaded after styles.css. The old sidebar rules in styles.css are no longer used. */
+
+.app {
+  max-width: 44rem;
+  min-height: 100vh;
+  margin: 0 auto;
+  background: var(--paper);
+}
+
+.page {
+  padding: 0.75rem 0.75rem 6rem;
+  min-width: 0;
+}
+
+/* ---------- Top bar and tabs ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+}
+
+.topbar .brand {
+  font-size: 1.5rem;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.icon-btn:hover {
+  background: var(--wash);
+}
+
+.topbar-search {
+  flex: 1;
+  max-width: 22rem;
+}
+
+.topbar-search input {
+  width: 100%;
+  padding: 0.5rem 0.9rem;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+}
+
+.tabs {
+  display: flex;
+  gap: 1.4rem;
+  padding: 0 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-family: var(--display);
+  font-size: 1rem;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs a {
+  flex: none;
+  padding: 0.5rem 0 0.6rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+
+.tabs a.on {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom-color: var(--accent);
+}
+
+/* ---------- Two-column staggered feed ---------- */
+
+.feed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.feed-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.feed-note {
+  margin: 0.25rem 0.25rem 0.75rem;
+  font-family: var(--display);
+  font-size: 0.95rem;
+}
+
+.feed-end {
+  padding: 1.5rem 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 0.9rem;
+}
+
+.card {
+  overflow: hidden;
+  background: #fff;
+  border-radius: 10px;
+}
+
+.card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-cover {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.card-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  margin: 0;
+  padding: 1.1rem;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  padding: 0.55rem 0.7rem 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.card-link:hover .card-title {
+  color: var(--accent);
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.7rem 0.65rem;
+  font-family: var(--display);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.avatar {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.avatar-fallback {
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--wash);
+}
+
+.card-author {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-read {
+  flex: none;
+}
+
+/* ---------- Bottom navigation ---------- */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  width: min(100%, 44rem);
+  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+  background: rgba(238, 241, 242, 0.96);
+  border-top: 1px solid var(--rule);
+  transform: translateX(-50%);
+  font-family: var(--display);
+  font-size: 1.05rem;
+  backdrop-filter: blur(8px);
+}
+
+.bottom-nav a {
+  flex: 1;
+  padding: 0.4rem 0;
+  color: var(--muted);
+  text-align: center;
+  text-decoration: none;
+}
+
+.bottom-nav a.active {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.bottom-nav a.plus {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 2.2rem;
+  padding: 0;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 10px;
+}
+
+.bottom-nav a.plus:hover {
+  color: #fff;
+  background: var(--ink);
+}
+
+/* Wider screens: a few more breathing pixels, same two columns */
+@media (min-width: 44rem) {
+  .page {
+    padding-inline: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-cover img {
+    transition: transform 0.3s ease;
+  }
+
+  .card-link:hover .card-cover img {
+    transform: scale(1.03);
+  }
+}
+
+/* ======================================================================
+   Desktop (1024px and up): one-row header, no bottom bar, wider feed.
+   The phone layout above is untouched. Column count is set in Home.jsx.
+   ====================================================================== */
+
+/* Phone: the search field only shows once the icon has been tapped */
+.topbar-search:not(.open),
+.topbar-actions {
+  display: none;
+}
+
+.topbar-search.open + .icon-btn {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .app {
+    max-width: 90rem;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    padding: 0.5rem 2rem;
+  }
+
+  .topbar-row {
+    display: contents;
+  }
+
+  .topbar .brand {
+    order: 1;
+    flex: none;
+    font-size: 1.6rem;
+  }
+
+  .tabs {
+    order: 2;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    gap: 1.8rem;
+  }
+
+  .tabs a {
+    padding: 0.9rem 0 0.8rem;
+  }
+
+  .topbar-search,
+  .topbar-search:not(.open) {
+    display: block;
+    order: 3;
+    flex: none;
+    width: 18rem;
+    margin-left: auto; /* on pages without tabs, keeps search and account on the right */
+  }
+
+  .topbar-search input {
+    font-family: var(--display);
+  }
+
+  .topbar-search input {
+    background: var(--wash);
+    border-color: transparent;
+  }
+
+  .topbar-search input:focus {
+    background: #fff;
+    border-color: var(--rule);
+  }
+
+  .topbar .icon-btn {
+    display: none;
+  }
+
+  .topbar-actions {
+    order: 4;
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 1.2rem;
+    font-family: var(--display);
+  }
+
+  .topbar-actions a:not(.write-link) {
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .topbar-actions a.active,
+  .topbar-actions a:not(.write-link):hover {
+    color: var(--ink);
+  }
+
+  .topbar-actions .write-link {
+    padding: 0.45rem 1.2rem;
+    color: #fff;
+    background: var(--accent);
+    border-radius: 999px;
+    text-decoration: none;
+  }
+
+  .topbar-actions .write-link:hover {
+    background: var(--ink);
+  }
+
+  /* Pages that are not the feed stay a readable width, centred under the wider header */
+  .page {
+    padding: 1.25rem 2rem 3rem;
+  }
+
+  .page > *:not(.feed):not(.feed-end):not(.feed-note) {
+    margin-inline: auto;
+  }
+
+  .feed,
+  .feed-col {
+    gap: 1rem;
+  }
+
+  .card {
+    transition: box-shadow 0.2s ease;
+  }
+
+  .card:hover {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  }
+
+  .card-title {
+    font-size: 1rem;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+}
