@@ -81,7 +81,7 @@ export default function Post() {
         </aside>
       )}
 
-      <Comments postId={post.id} allowed={post.allowComments !== false} />
+      <Comments postId={post.id} allowed={post.allowComments !== false} postAuthorId={post.author?.id} />
     </article>
   )
 }

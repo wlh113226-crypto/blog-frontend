@@ -193,7 +193,11 @@ function MyComments({ userId }) {
             <p className="comment-head">
               {c.post?.slug ? <Link to={`/post/${c.post.slug}`}>{c.post.title}</Link> : <span>A removed post</span>}
               <time dateTime={c.createdAt}>{formatDate(c.createdAt)}</time>
-              {!c.approved && <span className="pending">Waiting for approval</span>}
+              {c.status === 'rejected' ? (
+                <span className="pending">Not approved</span>
+              ) : (
+                !c.approved && <span className="pending">Waiting for approval</span>
+              )}
             </p>
             <p className="comment-body">{c.body}</p>
           </li>

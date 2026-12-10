@@ -1129,3 +1129,21 @@ figcaption {
   font-family: var(--display);
   font-size: 0.85rem;
 }
+/* ---------- Pinned comments ---------- */
+
+.comment.pinned {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+}
+
+.pin-badge {
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.comment-actions {
+  display: flex;
+  gap: 1rem;
+}

@@ -3,20 +3,28 @@ import { Link } from 'react-router-dom'
 import { formatDate, get, post } from '../api'
 import { useAuth } from '../auth.jsx'
 
-function Comment({ comment, replies, onReply }) {
+function Comment({ comment, replies, onReply, onPin }) {
   return (
-    <li className="comment">
+    <li className={`comment${comment.pinned ? ' pinned' : ''}`}>
       <p className="comment-head">
+        {comment.pinned && <span className="pin-badge">📌 Pinned</span>}
         <strong>{comment.authorName}</strong>
         <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
         {comment.approved === false && <span className="pending">Waiting for approval</span>}
       </p>
       <p className="comment-body">{comment.body}</p>
-      {onReply && (
-        <button className="link-button" onClick={() => onReply(comment)}>
-          Reply
-        </button>
-      )}
+      <div className="comment-actions">
+        {onReply && (
+          <button className="link-button" onClick={() => onReply(comment)}>
+            Reply
+          </button>
+        )}
+        {onPin && (
+          <button className="link-button" onClick={() => onPin(comment)}>
+            {comment.pinned ? 'Unpin' : 'Pin to top'}
+          </button>
+        )}
+      </div>
       {replies.length > 0 && (
         <ul className="replies">
           {replies.map((r) => (
@@ -28,10 +36,15 @@ function Comment({ comment, replies, onReply }) {
   )
 }
 
-export default function Comments({ postId, allowed }) {
+export default function Comments({ postId, allowed, postAuthorId }) {
   const { user } = useAuth()
   const [comments, setComments] = useState([])
   const [replyTo, setReplyTo] = useState(null)
+<<<<<<< Updated upstream
+=======
+  const [mine, setMine] = useState([])
+  const [pinError, setPinError] = useState(null) // comments this visitor just sent; others can't see them until approved
+>>>>>>> Stashed changes
   const [form, setForm] = useState({ authorName: '', authorEmail: '', body: '' })
   const [status, setStatus] = useState({ state: 'idle' }) // idle | sending | sent | error
 
@@ -55,9 +68,20 @@ export default function Comments({ postId, allowed }) {
     e.preventDefault()
     setStatus({ state: 'sending' })
     try {
+<<<<<<< Updated upstream
       // Signed-in users comment under their account; the server fills in their name and email
       const who = user ? { authorName: user.name, authorEmail: user.email } : form
       await post('comments', { ...who, body: form.body, post: postId, parent: replyTo?.id })
+=======
+      // Signed-in users comment under their account; guests may leave name and email blank
+      // (the server then files the comment under "Guest")
+      const who = user
+        ? { authorName: user.name, authorEmail: user.email }
+        : { authorName: form.authorName.trim() || undefined, authorEmail: form.authorEmail.trim() || undefined }
+      const res = await post('comments', { ...who, body: form.body, post: postId, parent: replyTo?.id })
+      // Show the sender their own comment straight away, marked as waiting for approval
+      setMine((m) => [...m, { ...res.doc, postId, parent: replyTo?.id ?? null, authorName: who.authorName || 'Guest', approved: false, status: 'pending' }])
+>>>>>>> Stashed changes
       setForm({ ...form, body: '' })
       setReplyTo(null)
       setStatus({ state: 'sent' })
@@ -67,8 +91,30 @@ export default function Comments({ postId, allowed }) {
     }
   }
 
+<<<<<<< Updated upstream
   const top = comments.filter((c) => !c.parent)
   const repliesOf = (id) => comments.filter((c) => c.parent === id)
+=======
+  // The post's author (and staff) can pin comments to the top
+  const canPin = Boolean(user && (user.role === 'admin' || user.role === 'editor' || (postAuthorId && user.id === postAuthorId)))
+
+  const togglePin = async (c) => {
+    setPinError(null)
+    try {
+      await post(`comments/${c.id}/pin`, { pinned: !c.pinned })
+      load()
+    } catch (err) {
+      setPinError(err.message)
+    }
+  }
+
+  // Rejected comments are hidden on the site
+  const visible = comments.filter((c) => c.status !== 'rejected')
+  const all = [...visible, ...mine.filter((m) => m.postId === postId && !comments.some((c) => c.id === m.id))]
+  // Pinned comments first; the rest stay in the order they were written
+  const top = all.filter((c) => !c.parent).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+  const repliesOf = (id) => all.filter((c) => c.parent === id)
+>>>>>>> Stashed changes
 
   return (
     <section className="comments" aria-labelledby="comments-title">
@@ -77,9 +123,20 @@ export default function Comments({ postId, allowed }) {
       {top.length === 0 && <p className="muted">No comments yet. Be the first to write one.</p>}
       <ul className="comment-list">
         {top.map((c) => (
-          <Comment key={c.id} comment={c} replies={repliesOf(c.id)} onReply={allowed ? setReplyTo : null} />
+          <Comment
+            key={c.id}
+            comment={c}
+            replies={repliesOf(c.id)}
+            onReply={allowed ? setReplyTo : null}
+            onPin={canPin && c.approved ? togglePin : null}
+          />
         ))}
       </ul>
+      {pinError && (
+        <p className="err" role="alert">
+          {pinError}
+        </p>
+      )}
 
       {!allowed ? (
         <p className="muted">Comments are turned off for this post.</p>
