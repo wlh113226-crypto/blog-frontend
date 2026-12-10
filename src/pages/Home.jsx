@@ -117,7 +117,7 @@ export default function Home() {
       )}
 
       <div className="feed" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>
-       {columns.map((column, i) => (
+        {columns.map((column, i) => (
           <div className="feed-col" key={i}>
             {column.map((post) => (
               <FeedCard key={post.id} post={post} />

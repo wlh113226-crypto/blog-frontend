@@ -287,6 +287,7 @@
     transform: scale(1.03);
   }
 }
+
 /* ======================================================================
    Desktop (1024px and up): one-row header, no bottom bar, wider feed.
    The phone layout above is untouched. Column count is set in Home.jsx.
@@ -347,6 +348,9 @@
 
   .topbar-search input {
     font-family: var(--display);
+  }
+
+  .topbar-search input {
     background: var(--wash);
     border-color: transparent;
   }

@@ -18,6 +18,7 @@ function SearchIcon() {
     </svg>
   )
 }
+
 /** Write and account links in the top bar. Only shown on desktop, where there is no bottom bar. */
 function Actions() {
   const { user } = useAuth()
@@ -51,31 +52,31 @@ function TopBar({ categories }) {
 
   return (
     <header className="topbar">
-<div className="topbar-row">
-  <Link to="/" className="brand">
-    Small Hours
-  </Link>
-  {/* Phone: an icon that opens the field. Desktop: the field is always visible (see feed.css) */}
-  <form onSubmit={submit} role="search" className={`topbar-search${searching ? ' open' : ''}`}>
-    <label htmlFor="q" className="visually-hidden">
-      Search posts
-    </label>
-    <input id="q" type="search" placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} />
-  </form>
-  {!searching && (
-    <button
-      className="icon-btn"
-      aria-label="Search posts"
-      onClick={() => {
-        setSearching(true)
-        setTimeout(() => document.getElementById('q')?.focus(), 0)
-      }}
-    >
-      <SearchIcon />
-    </button>
-  )}
-  <Actions />
-</div>
+      <div className="topbar-row">
+        <Link to="/" className="brand">
+          Small Hours
+        </Link>
+        {/* Phone: an icon that opens the field. Desktop: the field is always visible (see feed.css) */}
+        <form onSubmit={submit} role="search" className={`topbar-search${searching ? ' open' : ''}`}>
+          <label htmlFor="q" className="visually-hidden">
+            Search posts
+          </label>
+          <input id="q" type="search" placeholder="Search posts" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+        {!searching && (
+          <button
+            className="icon-btn"
+            aria-label="Search posts"
+            onClick={() => {
+              setSearching(true)
+              setTimeout(() => document.getElementById('q')?.focus(), 0)
+            }}
+          >
+            <SearchIcon />
+          </button>
+        )}
+        <Actions />
+      </div>
 
       {onHome && (
         <nav className="tabs" aria-label="Categories">

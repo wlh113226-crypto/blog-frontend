@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { formatDate, mediaUrl } from '../api'
+import { formatDate, get, mediaUrl } from '../api'
 import Comments from '../components/Comments.jsx'
 import { ApiError } from '../components/Notice.jsx'
 import RichText from '../components/RichText.jsx'
-import { getPostBySlug } from '../services/postService.js'
 
 export default function Post() {
   const { slug } = useParams()
@@ -14,7 +13,9 @@ export default function Post() {
   useEffect(() => {
     setPost(undefined)
     setError(null)
-    getPostBySlug(slug).then(setPost).catch(setError)
+    get('posts', { 'where[slug][equals]': slug, depth: 2, limit: 1 })
+      .then((d) => setPost(d.docs[0] ?? null))
+      .catch(setError)
   }, [slug])
 
   useEffect(() => {
@@ -81,7 +82,7 @@ export default function Post() {
         </aside>
       )}
 
-      <Comments postId={post.id} allowed={post.allowComments !== false} postAuthorId={post.author?.id} />
+      <Comments postId={post.id} allowed={post.allowComments !== false} />
     </article>
   )
 }
